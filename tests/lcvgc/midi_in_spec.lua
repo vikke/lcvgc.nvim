@@ -62,15 +62,15 @@ describe("lcvgc.midi_in", function()
 
     it("subscribe_midi_in をポート名付きで送信する", function()
       local sent = {}
-      local orig = connection.send
-      connection.send = function(p) table.insert(sent, p); return orig(p) end
+      local orig = connection.request
+      connection.request = function(p, h) table.insert(sent, p); return orig(p, h) end
 
       midi_in.subscribe("Launchkey")
       assert.equals(1, #sent)
       assert.equals("subscribe_midi_in", sent[1].type)
       assert.equals("Launchkey", sent[1].port)
 
-      connection.send = orig
+      connection.request = orig
     end)
 
     it("成功応答で購読状態になり INFO 通知する", function()
@@ -102,14 +102,14 @@ describe("lcvgc.midi_in", function()
 
     it("ポート名が空なら警告して送信しない", function()
       local sent = {}
-      local orig = connection.send
-      connection.send = function(p) table.insert(sent, p); return orig(p) end
+      local orig = connection.request
+      connection.request = function(p, h) table.insert(sent, p); return orig(p, h) end
 
       midi_in.subscribe("")
       assert.equals(0, #sent)
       assert.equals(vim.log.levels.WARN, vim._notifications[#vim._notifications].level)
 
-      connection.send = orig
+      connection.request = orig
     end)
   end)
 
@@ -127,14 +127,14 @@ describe("lcvgc.midi_in", function()
 
     it("unsubscribe_midi_in を送信する", function()
       local sent = {}
-      local orig = connection.send
-      connection.send = function(p) table.insert(sent, p); return orig(p) end
+      local orig = connection.request
+      connection.request = function(p, h) table.insert(sent, p); return orig(p, h) end
 
       midi_in.unsubscribe()
       assert.equals(1, #sent)
       assert.equals("unsubscribe_midi_in", sent[1].type)
 
-      connection.send = orig
+      connection.request = orig
     end)
 
     it("応答で購読解除状態になる", function()
@@ -158,7 +158,9 @@ describe("lcvgc.midi_in", function()
     it("未購読なら入力ポート選択フローを起動する", function()
       midi_in.toggle()
       -- fetch -> list_ports リクエストへの応答を流す
-      connection._on_data({ '{"ports":[{"name":"Launchkey","direction":"in"},{"name":"IAC","direction":"out"}]}\n' })
+      connection._on_data({
+        '{"success":true,"ports":[{"name":"Launchkey","direction":"in"},{"name":"IAC","direction":"out"}]}\n',
+      })
 
       assert.equals(1, #select_calls)
       assert.same({ "Launchkey" }, select_calls[1].items)
@@ -166,30 +168,30 @@ describe("lcvgc.midi_in", function()
 
     it("選択したポートで購読する", function()
       midi_in.toggle()
-      connection._on_data({ '{"ports":[{"name":"Launchkey","direction":"in"}]}\n' })
+      connection._on_data({ '{"success":true,"ports":[{"name":"Launchkey","direction":"in"}]}\n' })
 
       local sent = {}
-      local orig = connection.send
-      connection.send = function(p) table.insert(sent, p); return orig(p) end
+      local orig = connection.request
+      connection.request = function(p, h) table.insert(sent, p); return orig(p, h) end
 
       -- vim.ui.select のコールバックを実行
       select_calls[1].on_choice("Launchkey")
       assert.equals("subscribe_midi_in", sent[1].type)
       assert.equals("Launchkey", sent[1].port)
 
-      connection.send = orig
+      connection.request = orig
     end)
 
     it("購読中なら解除する", function()
       midi_in._subscribed_port = "Launchkey"
       local sent = {}
-      local orig = connection.send
-      connection.send = function(p) table.insert(sent, p); return orig(p) end
+      local orig = connection.request
+      connection.request = function(p, h) table.insert(sent, p); return orig(p, h) end
 
       midi_in.toggle()
       assert.equals("unsubscribe_midi_in", sent[1].type)
 
-      connection.send = orig
+      connection.request = orig
     end)
   end)
 end)

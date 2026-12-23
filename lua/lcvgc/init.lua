@@ -1,7 +1,7 @@
 local M = {}
 
 --- プラグインバージョン
-M.version = '1.1.1'
+M.version = '1.1.2'
 
 local defaults = {
   port = 5555,
