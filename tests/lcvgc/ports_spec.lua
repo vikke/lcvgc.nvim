@@ -127,7 +127,7 @@ describe("lcvgc.ports", function()
       ports.fetch(function() called = true end)
       assert.is_false(called)
 
-      connection._on_data({ '{"ports":[{"name":"Launchkey","direction":"in"}]}\n' })
+      connection._on_data({ '{"success":true,"ports":[{"name":"Launchkey","direction":"in"}]}\n' })
       assert.is_true(called)
       assert.same({ "Launchkey" }, ports.get_input_ports())
 

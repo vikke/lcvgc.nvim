@@ -99,6 +99,105 @@ describe("lcvgc.connection", function()
     end)
   end)
 
+  -- デーモンは 1 要求に 1 応答を、受けた順に返す。応答には必ず success が付く。
+  -- The daemon answers every request exactly once, in order, always with `success`.
+  describe("request / response の対応", function()
+    local others
+
+    --- 受け取った応答の message を log に記録するハンドラを返す
+    --- Returns a handler recording the message of the response it receives
+    --- @param log string[] 記録先 / where to record
+    --- @param name string ハンドラの名前 / handler name
+    --- @param handled boolean|nil 戻り値（既定 true）/ return value (default true)
+    local function recorder(log, name, handled)
+      return function(msg)
+        table.insert(log, name .. "=" .. (msg.message or msg.error))
+        return handled ~= false
+      end
+    end
+
+    before_each(function()
+      others = {}
+      vim.fn.sockconnect = function() return 42 end
+      connection.connect(5555, function(msg) table.insert(others, msg.message or msg.error or msg.type) end)
+    end)
+
+    after_each(function()
+      vim.fn.sockconnect = function() return 0 end
+    end)
+
+    it("続けて送った要求に、送った順で応答を渡す", function()
+      local log = {}
+      connection.request({ type = "a" }, recorder(log, "1"))
+      connection.request({ type = "b" }, recorder(log, "2"))
+      connection._on_data({ '{"success":true,"message":"A"}\n{"success":true,"message":"B"}\n' })
+      assert.same({ "1=A", "2=B" }, log)
+      assert.same({}, others)
+    end)
+
+    it("ハンドラが処理しないエラー応答の後も、対応がずれない", function()
+      local log = {}
+      connection.request({ type = "a" }, recorder(log, "1", false))
+      connection.request({ type = "b" }, recorder(log, "2"))
+      connection._on_data({ '{"success":false,"error":"E"}\n{"success":true,"message":"B"}\n' })
+      assert.same({ "1=E", "2=B" }, log)
+      -- 処理されなかった応答は通常の表示に回る
+      -- An unhandled response goes to the default callback
+      assert.same({ "E" }, others)
+    end)
+
+    it("ハンドラなしで送った要求の応答を、他のハンドラに渡さない", function()
+      local log = {}
+      connection.send({ type = "eval" })
+      connection.request({ type = "b" }, recorder(log, "1"))
+      connection._on_data({ '{"success":true,"message":"eval"}\n{"success":true,"message":"B"}\n' })
+      assert.same({ "1=B" }, log)
+      assert.same({ "eval" }, others)
+    end)
+
+    it("登録のない通知（success なし）は、応答として数えない", function()
+      local log = {}
+      connection.request({ type = "a" }, recorder(log, "1"))
+      connection._on_data({ '{"type":"unknown_event"}\n{"success":true,"message":"A"}\n' })
+      assert.same({ "1=A" }, log)
+      assert.same({ "unknown_event" }, others)
+    end)
+
+    it("要求していない応答は通常の表示に回す", function()
+      connection._on_data({ '{"success":true,"message":"X"}\n' })
+      assert.same({ "X" }, others)
+    end)
+
+    it("未接続で送れなかった要求のハンドラは残らない", function()
+      local log = {}
+      connection.disconnect()
+      assert.is_false(connection.request({ type = "a" }, recorder(log, "old")))
+      connection.connect(5555, function() end)
+      connection.request({ type = "b" }, recorder(log, "new"))
+      connection._on_data({ '{"success":true,"message":"B"}\n' })
+      assert.same({ "new=B" }, log)
+    end)
+
+    it("デーモン側の切断後につなぎ直すと、前の接続の要求と受信途中のデータを捨てる", function()
+      local log = {}
+      local on_data
+      vim.fn.sockconnect = function(_, _, opts)
+        on_data = opts.on_data
+        return 42
+      end
+      connection.connect(5555, function() end)
+      connection.request({ type = "a" }, recorder(log, "old"))
+      on_data(42, { '{"success":tr' }, "data")
+      on_data(42, { "" }, "data")
+      assert.is_false(connection.is_connected())
+
+      connection.connect(5555, function() end)
+      connection.request({ type = "b" }, recorder(log, "new"))
+      on_data(42, { '{"success":true,"message":"B"}\n' }, "data")
+      assert.same({ "new=B" }, log)
+    end)
+  end)
+
   describe("on_event", function()
     it("midi_in_event を登録ハンドラにディスパッチする", function()
       vim.fn.sockconnect = function() return 42 end
