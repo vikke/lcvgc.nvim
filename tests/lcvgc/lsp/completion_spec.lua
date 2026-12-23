@@ -51,7 +51,7 @@ describe('lcvgc.lsp.completion', function()
   end)
 
   describe('complete', function()
-    it('未接続時は callback が呼ばれない', function()
+    it('未接続時は空の候補で callback を呼ぶ', function()
       package.loaded['lcvgc.connection'] = {
         is_connected = function() return false end,
         request = function() end,
@@ -59,12 +59,42 @@ describe('lcvgc.lsp.completion', function()
       completion = require('lcvgc.lsp.completion')
       local src = completion.new()
 
-      local called = false
-      src:complete({}, function()
-        called = true
-      end)
+      local results = {}
+      src:complete({}, function(r) table.insert(results, r) end)
 
-      assert.is_false(called)
+      assert.same({ { items = {}, isIncomplete = false } }, results)
+    end)
+
+    it('要求を送れなかった時は空の候補で callback を呼ぶ', function()
+      package.loaded['lcvgc.connection'] = {
+        is_connected = function() return true end,
+        request = function() return false end,
+      }
+      local src = require('lcvgc.lsp.completion').new()
+
+      local results = {}
+      src:complete({}, function(r) table.insert(results, r) end)
+
+      assert.same({ { items = {}, isIncomplete = false } }, results)
+    end)
+
+    it('エラー応答では空の候補で callback を呼び、handler は false を返す', function()
+      local handler_result
+      package.loaded['lcvgc.connection'] = {
+        is_connected = function() return true end,
+        request = function(_, handler)
+          handler_result = handler({ success = false, error = 'internal error' })
+          return true
+        end,
+      }
+      local src = require('lcvgc.lsp.completion').new()
+
+      local results = {}
+      src:complete({}, function(r) table.insert(results, r) end)
+
+      assert.same({ { items = {}, isIncomplete = false } }, results)
+      -- エラーは通常の表示に回す / the error goes to the default display
+      assert.is_false(handler_result)
     end)
 
     it('正常レスポンスで callback が正しいアイテムで呼ばれる', function()
@@ -171,7 +201,7 @@ describe('lcvgc.lsp.completion', function()
       assert.are.equal(0, #result.items)
     end)
 
-    it('msg.lsp.type が "completion" でない場合、handler は false を返す', function()
+    it('msg.lsp.type が "completion" でない場合、空の候補で callback を呼び、handler は false を返す', function()
       local handler_result = nil
       package.loaded['lcvgc.connection'] = {
         is_connected = function() return true end,
@@ -189,12 +219,10 @@ describe('lcvgc.lsp.completion', function()
       completion = require('lcvgc.lsp.completion')
       local src = completion.new()
 
-      local called = false
-      src:complete({}, function()
-        called = true
-      end)
+      local results = {}
+      src:complete({}, function(r) table.insert(results, r) end)
 
-      assert.is_false(called)
+      assert.same({ { items = {}, isIncomplete = false } }, results)
       assert.is_false(handler_result)
     end)
   end)

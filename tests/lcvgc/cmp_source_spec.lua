@@ -156,9 +156,9 @@ describe("lcvgc.cmp_source", function()
       assert.is_false(callback_result.isIncomplete)
     end)
 
-    it("ポートコンテキスト外 → callback 未呼出", function()
+    it("ポートコンテキスト外 → 空の候補で callback を呼ぶ", function()
       local source = cmp_source.new()
-      local callback_called = false
+      local results = {}
       local params = {
         context = {
           cursor_before_line = "  note c4 ",
@@ -166,14 +166,14 @@ describe("lcvgc.cmp_source", function()
         },
       }
 
-      source:complete(params, function()
-        callback_called = true
+      source:complete(params, function(result)
+        table.insert(results, result)
       end)
 
-      assert.is_false(callback_called)
+      assert.same({ { items = {}, isIncomplete = false } }, results)
     end)
 
-    it("device ブロック外 → callback 未呼出", function()
+    it("device ブロック外 → 空の候補で callback を呼ぶ", function()
       -- ポートデータを設定
       local ports = reload_module("lcvgc.ports")
       ports._handle_response({
@@ -195,7 +195,7 @@ describe("lcvgc.cmp_source", function()
       end
 
       local source = cmp_source.new()
-      local callback_called = false
+      local results = {}
       local params = {
         context = {
           cursor_before_line = '  port ',
@@ -203,11 +203,11 @@ describe("lcvgc.cmp_source", function()
         },
       }
 
-      source:complete(params, function()
-        callback_called = true
+      source:complete(params, function(result)
+        table.insert(results, result)
       end)
 
-      assert.is_false(callback_called)
+      assert.same({ { items = {}, isIncomplete = false } }, results)
     end)
 
     it("include コンテキスト → cvg ファイル候補を返す", function()
@@ -252,12 +252,12 @@ describe("lcvgc.cmp_source", function()
       vim.api.nvim_buf_get_name = saved_buf_get_name
     end)
 
-    it("include コンテキスト + バッファ名なし → callback 未呼出", function()
+    it("include コンテキスト + バッファ名なし → 空の候補で callback を呼ぶ", function()
       local saved_buf_get_name = vim.api.nvim_buf_get_name
       vim.api.nvim_buf_get_name = function() return "" end
 
       local include_source = cmp_source.new_include()
-      local callback_called = false
+      local results = {}
       local params = {
         context = {
           cursor_before_line = 'include ',
@@ -265,13 +265,38 @@ describe("lcvgc.cmp_source", function()
         },
       }
 
-      include_source:complete(params, function()
-        callback_called = true
+      include_source:complete(params, function(result)
+        table.insert(results, result)
       end)
 
-      assert.is_false(callback_called)
+      assert.same({ { items = {}, isIncomplete = false } }, results)
 
       vim.api.nvim_buf_get_name = saved_buf_get_name
+    end)
+
+    it("include コンテキスト外 → 空の候補で callback を呼ぶ", function()
+      local results = {}
+      cmp_source.new_include():complete({
+        context = { cursor_before_line = '  note c4 ', bufnr = 1 },
+      }, function(result)
+        table.insert(results, result)
+      end)
+      assert.same({ { items = {}, isIncomplete = false } }, results)
+    end)
+
+    it("include コンテキスト + 候補なし → 空の候補で callback を呼ぶ", function()
+      local saved_buf_get_name = vim.api.nvim_buf_get_name
+      vim.api.nvim_buf_get_name = function() return "/empty/main.cvg" end
+
+      local results = {}
+      cmp_source.new_include():complete({
+        context = { cursor_before_line = 'include ', bufnr = 1 },
+      }, function(result)
+        table.insert(results, result)
+      end)
+      vim.api.nvim_buf_get_name = saved_buf_get_name
+
+      assert.same({ { items = {}, isIncomplete = false } }, results)
     end)
 
     it("include ソースの trigger characters に '/' を含む", function()
@@ -286,7 +311,7 @@ describe("lcvgc.cmp_source", function()
       assert.equals("lcvgc_include", include_source:get_debug_name())
     end)
 
-    it("ポートキャッシュ空 → callback 未呼出", function()
+    it("ポートキャッシュ空 → 空の候補で callback を呼ぶ", function()
       local ports = reload_module("lcvgc.ports")
       ports.clear_cache()
 
@@ -301,7 +326,7 @@ describe("lcvgc.cmp_source", function()
       end
 
       local source = cmp_source.new()
-      local callback_called = false
+      local results = {}
       local params = {
         context = {
           cursor_before_line = '  port ',
@@ -309,11 +334,11 @@ describe("lcvgc.cmp_source", function()
         },
       }
 
-      source:complete(params, function()
-        callback_called = true
+      source:complete(params, function(result)
+        table.insert(results, result)
       end)
 
-      assert.is_false(callback_called)
+      assert.same({ { items = {}, isIncomplete = false } }, results)
     end)
   end)
 
