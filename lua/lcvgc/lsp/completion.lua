@@ -46,24 +46,38 @@ local function convert_items(items)
 end
 
 --- 補完候補を返す（connection.request経由でデーモンにlsp_completionリクエスト送信）
+---
+--- 未接続やエラー応答でも、空の候補で callback を必ず呼ぶ。呼ばないと nvim-cmp が
+--- 応答を待ち続け、他のソースの候補まで表示が遅れる。
+---
+--- Return completion items from the daemon. The callback is always called, with no
+--- items when disconnected or on an error response: otherwise nvim-cmp keeps waiting,
+--- which delays the items of the other sources as well.
 --- @param params table nvim-cmpの補完パラメータ
 --- @param callback function 補完結果を返すコールバック
 function source:complete(params, callback)
+  --- 候補を nvim-cmp に渡す / pass the items to nvim-cmp
+  --- @param items table[] デーモンが返すアイテム配列 / items returned by the daemon
+  local function respond(items)
+    callback({ items = convert_items(items), isIncomplete = false })
+  end
+
   if not connection.is_connected() then
+    respond({})
     return
   end
 
   local bufnr = vim.api.nvim_get_current_buf()
   local payload = request.build('lsp_completion', bufnr)
 
-  connection.request(payload, function(msg)
-    if msg.lsp and msg.lsp.type == 'completion' then
-      local items = convert_items(msg.lsp.items or {})
-      callback({ items = items, isIncomplete = false })
-      return true
-    end
-    return false
+  local sent = connection.request(payload, function(msg)
+    local handled = msg.lsp ~= nil and msg.lsp.type == 'completion'
+    respond(handled and msg.lsp.items or {})
+    return handled
   end)
+  if not sent then
+    respond({})
+  end
 end
 
 --- テスト用: ソースインスタンスを生成する

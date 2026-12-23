@@ -33,37 +33,24 @@ function source:get_trigger_characters()
   return { ' ' }
 end
 
---- 補完候補を返す
---- port コンテキスト + device ブロック内の場合のみ MIDI ポート名を返す
---- @param params table nvim-cmp の補完パラメータ
---- @param callback function 補完結果を返すコールバック
-function source:complete(params, callback)
+--- MIDI 出力ポート名の補完候補を作る
+--- device ブロック内の `port ` の後でなければ空を返す
+--- Build completion items for MIDI output ports; empty unless after `port ` in a device block
+--- @param context table nvim-cmp の補完コンテキスト / nvim-cmp completion context
+--- @return table[] 補完候補 / completion items
+local function port_items(context)
   local completion = require('lcvgc.completion')
-  local ports = require('lcvgc.ports')
-
-  local line = params.context.cursor_before_line
-
-  -- port コンテキスト判定
-  if not completion.is_port_context(line) then
-    return
+  if not completion.is_port_context(context.cursor_before_line) then
+    return {}
   end
-
-  -- device ブロック内判定
-  local bufnr = params.context.bufnr
   local row = vim.api.nvim_win_get_cursor(0)[1]
-  if not completion.is_in_device_block(bufnr, row) then
-    return
-  end
-
-  -- MIDI 出力ポート名を取得
-  local names = ports.get_output_ports()
-  if #names == 0 then
-    return
+  if not completion.is_in_device_block(context.bufnr, row) then
+    return {}
   end
 
   -- LSP 準拠の補完アイテムを構築（引用符なし構文）
   local items = {}
-  for _, name in ipairs(names) do
+  for _, name in ipairs(require('lcvgc.ports').get_output_ports()) do
     table.insert(items, {
       label = name,
       kind = COMPLETION_KIND_VALUE,
@@ -71,8 +58,21 @@ function source:complete(params, callback)
       detail = '[MIDI Port]',
     })
   end
+  return items
+end
 
-  callback({ items = items, isIncomplete = false })
+--- 補完候補を返す
+---
+--- 候補がなくても callback を必ず呼ぶ。呼ばないと nvim-cmp が応答を待ち続け
+--- （最大 500ms）、他のソースの候補まで表示が遅れたり、出なかったりする。
+---
+--- Return completion items. The callback is always called, even without items:
+--- otherwise nvim-cmp keeps waiting (up to 500 ms), which delays or suppresses the
+--- items of the other sources as well.
+--- @param params table nvim-cmp の補完パラメータ
+--- @param callback function 補完結果を返すコールバック
+function source:complete(params, callback)
+  callback({ items = port_items(params.context), isIncomplete = false })
 end
 
 --- include パス補完用 nvim-cmp ソース
@@ -111,29 +111,32 @@ function include_source:get_keyword_pattern()
   return [[\f\+]]
 end
 
---- include パス補完候補を返す
+--- include パスの補完候補を作る
+--- `include ` の後でないか、バッファに名前がなければ空を返す
+--- Build completion items for include paths; empty unless after `include ` in a named buffer
+--- @param context table nvim-cmp の補完コンテキスト / nvim-cmp completion context
+--- @return table[] 補完候補 / completion items
+local function include_items(context)
+  local completion = require('lcvgc.completion')
+  local line = context.cursor_before_line
+  if not completion.is_include_context(line) then
+    return {}
+  end
+  local buf_name = vim.api.nvim_buf_get_name(context.bufnr)
+  if buf_name == '' then
+    return {}
+  end
+  local base_dir = vim.fn.fnamemodify(buf_name, ':h')
+  return completion.list_include_candidates(base_dir, completion.get_include_partial(line))
+end
+
+--- include パス補完候補を返す。候補がなくても callback を必ず呼ぶ（理由は source:complete を参照）。
+--- Return include path items. Always calls the callback; see source:complete for why.
 --- @param params table nvim-cmp の補完パラメータ
 --- @param callback function 補完結果を返すコールバック
 function include_source:complete(params, callback)
-  local completion = require('lcvgc.completion')
-  local line = params.context.cursor_before_line
-
-  if not completion.is_include_context(line) then
-    return
-  end
-
-  local buf_name = vim.api.nvim_buf_get_name(params.context.bufnr)
-  if buf_name == '' then
-    return
-  end
-
-  local base_dir = vim.fn.fnamemodify(buf_name, ':h')
-  local partial = completion.get_include_partial(line)
-  local candidates = completion.list_include_candidates(base_dir, partial)
-
-  if #candidates > 0 then
-    callback({ items = candidates, isIncomplete = true })
-  end
+  local items = include_items(params.context)
+  callback({ items = items, isIncomplete = #items > 0 })
 end
 
 --- CVG ファイル用の nvim-cmp comparators を返す
