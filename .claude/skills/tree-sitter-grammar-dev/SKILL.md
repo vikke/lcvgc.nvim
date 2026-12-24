@@ -94,6 +94,6 @@ tree-sitter highlight example.cvg
 - ドラム記法: ステップシーケンサーパターン (`x.oX|`)
 - 音程楽器記法: `音名:オクターブ:音長` (例: `c:4:8`, `eb:3:4.`)
 - コード記法: `[c e g]`, コード名 (`cm7`, `fmaj7`)
-- アルペジオ: `arp(up, 16)`
+- アルペジオ: `arp(up:16)`
 - scene: clip参照 + 確率/シャッフル
 - session: scene参照 + repeat/loop

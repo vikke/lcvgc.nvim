@@ -588,7 +588,7 @@ octave = "オクターブ (0-9)"
 duration = "音長"
 duration_values = "1=全 2=半 4=四分 8=八分 16=十六分"
 arp_direction = "アルペジオ方向"
-arp_interval = "発音間隔の音符解像度"
+arp_interval = "1音の長さ"
 hit_chars = "x=通常 X=アクセント o=ゴースト .=休符"
 bar_jump = "小節ジャンプ (1-bars)"
 shuffle = "|=シャッフル 1-9=発音確率10-90%"
@@ -720,7 +720,7 @@ nvim-cmp が未インストールの環境では `TextChangedI` autocmd + `vim.f
 | `)*` の後 | `1`..`9` | 繰り返し回数 |
 | `[...]` 和音 / コード名の後 | `arp` | アルペジオ |
 | `arp(` の後 | `up`, `down`, `updown`, `random` | アルペジオ方向 |
-| `arp(up, ` の後 | `4`, `8`, `16` | 発音間隔の音符解像度 |
+| `arp(up:` の後 | `4`, `8`, `16`, `32`, `64` | 1音の長さ |
 | scale指定済みclip内のコード位置 | スケール構成音、ダイアトニックコード候補（メジャーは `cM` 形式）、全音名・全コード名 | degree情報 (例: IVm7 - subdominant) |
 
 #### scene
