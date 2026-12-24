@@ -91,13 +91,13 @@ clip fm_lead [bars 4] {
 // ------------------------------------------------------------
 clip fm_arp [bars 4] {
 	// 小節1: Cm7 上昇アルペジオ / Bar 1: Cm7 ascending arpeggio
-	vfm cm7:4:1 arp(up, 16)
+	vfm cm7:4:1 arp(up:16)
 	// 小節2: Fm7 上下アルペジオ / Bar 2: Fm7 up-down arpeggio
-	vfm fm7:4:1 arp(updown, 16)
+	vfm fm7:4:1 arp(updown:16)
 	// 小節3: AbM7 上昇アルペジオ / Bar 3: AbM7 ascending arpeggio
-	vfm abM7:4:1 arp(up, 16)
+	vfm abM7:4:1 arp(up:16)
 	// 小節4: G7 下降アルペジオ / Bar 4: G7 descending arpeggio
-	vfm g7:4:1 arp(down, 16)
+	vfm g7:4:1 arp(down:16)
 
 	// CCオートメーション / CC automation
 	vfm.algorithm 80@1.1-40@2.4 80@3.1-40@4.4

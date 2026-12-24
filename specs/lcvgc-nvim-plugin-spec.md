@@ -595,7 +595,7 @@ octave = "オクターブ (0-9)"
 duration = "音長"
 duration_values = "1=全 2=半 4=四分 8=八分 16=十六分"
 arp_direction = "アルペジオ方向"
-arp_interval = "発音間隔の音符解像度"
+arp_interval = "1音の長さ"
 hit_chars = "x=通常 X=アクセント o=ゴースト .=休符"
 bar_jump = "小節ジャンプ (1-bars)"
 shuffle = "|=シャッフル 1-9=発音確率10-90%"
@@ -727,7 +727,7 @@ In the tables below, "Completion" refers to items displayed as selectable candid
 | After `)*` | `1`..`9` | Repeat count |
 | After `[...]` chord / chord name | `arp` | Arpeggio |
 | After `arp(` | `up`, `down`, `updown`, `random` | Arpeggio direction |
-| After `arp(up, ` | `4`, `8`, `16` | Note resolution for triggering interval |
+| After `arp(up:` | `4`, `8`, `16`, `32`, `64` | Length of each note |
 | Chord position in a scale-specified clip | Scale tones, diatonic chord candidates (major as `cM`), all note names and chord names | Degree info (e.g., IVm7 - subdominant) |
 
 #### scene
